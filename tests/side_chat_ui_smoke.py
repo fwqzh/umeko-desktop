@@ -151,8 +151,9 @@ try:
         compact_label = selector.findChild(QObject, "composerProviderName")
         compact_model = selector.findChild(QObject, "composerModelName")
         assert permission.property("text") == "" and permission.property("glyph") == "lock"
-        assert compact_label.property("text") == "Models" and compact_label.isVisible() and not compact_model.isVisible()
-        assert selector.width() >= compact_label.width() + 24
+        # The narrow composer drops the provider but keeps the selected model visible.
+        assert compact_model.property("text") == "main-fixture" and compact_model.isVisible() and not compact_label.isVisible()
+        assert selector.width() >= compact_model.width() + 24
         assert window.grabWindow().save(str(output / "side-chat-compact.png"))
         window.setProperty("webPreferredWidth", 0)
         # Hiding the pane keeps the question running; its answer is then unread.
