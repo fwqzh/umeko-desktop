@@ -144,7 +144,8 @@ def publish():
     build_run = os.environ.get('PREVIEW_BUILD_RUN') or run
     commit = os.environ['PREVIEW_COMMIT']
     platforms = json.loads(os.environ['PREVIEW_PLATFORMS'])
-    require(repo == 'umeiko/umeko-desktop', 'Unexpected repository')
+    # Fork previews publish to the fork; upstream keeps accepting only itself.
+    require(repo in ('umeiko/umeko-desktop', 'fwqzh/umeko-desktop'), 'Unexpected repository')
     require(run.isdigit() and attempt.isdigit(), 'Invalid workflow run')
     if build_run != run:
         verify_build_run(repo, build_run, platforms)
