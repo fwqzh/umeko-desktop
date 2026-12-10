@@ -82,7 +82,7 @@ try:
     assert find('openPiSettingsButton').isVisible() and find('openDesktopPluginsButton').isVisible()
     with patch.object(cli_path, 'configure_path') as configure:
         click('openUmekoDesktopSettingsButton')
-        assert not find('openPiSettingsButton').isVisible()
+        assert find('openPiSettingsButton').isVisible() and not find('openPiSettingsButton').property('expanded')
         button = find('configureUmekoCliPath')
         assert button.isEnabled()
         settings = find('umekoDesktopSettings')
@@ -187,7 +187,7 @@ try:
     assert not voice_button.property('checked') and not Store(store.directory).data['desktop']['showVoiceInputButton']
     click('desktopShowVoiceInputButton')
     assert voice_button.property('checked') and backend.desktopSettings['showVoiceInputButton']
-    click('backFromUmekoDesktopButton')
+    click('openUmekoDesktopSettingsButton')
     assert find('openPiSettingsButton').isVisible() and find('openDesktopPluginsButton').isVisible()
     window.setProperty('settingsTab', 0); QTest.qWait(100)
     multimodal = find('multimodalSettingsEntry')

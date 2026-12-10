@@ -95,6 +95,7 @@ smokes=(
   tests/scroll_oscillation_ui_smoke.py
   tests/grouped_loading_ui_smoke.py
   tests/provider_error_ui_smoke.py
+  tests/agent_accordion_ui_smoke.py
   tests/desktop_settings_ui_smoke.py
   tests/login_startup_ui_smoke.py
   tests/login_startup_launch_smoke.py

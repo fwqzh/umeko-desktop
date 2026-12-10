@@ -93,7 +93,7 @@ try:
     # Pi extension UI is now exclusively a closeable Widget; recovery stays here.
     assert find("piFold_packages") is None
     capture("53-pi-agent-configuration")
-    click("backToAgentButton")
+    click("openPiSettingsButton")
     assert find("openPiSettingsButton").isVisible() and not find("checkKernelButton").isVisible()
     capture("50-agent-pi-overview")
     click("openPiSettingsButton")
