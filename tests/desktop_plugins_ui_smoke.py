@@ -79,12 +79,14 @@ try:
     window.resize(1060, 700)
     backend.setFontScale(2)
     outer = find('settingsScroll').property('contentItem')
-    back = find('backFromDesktopPluginsButton')
+    back = find('openDesktopPluginsButton')
     wait(lambda: 0 < listing.height() < tall_list_height and listing.property('contentHeight') > listing.height(),
          'Widget list did not overflow the resized viewport')
     page = find('desktopPluginsPage')
-    assert page.mapToItem(outer, QPointF(0, page.height())).y() <= outer.height() + 1
-    back_y = back.mapToScene(QPointF()).y()
+    # The manager now shares the outer viewport with the other accordion groups.
+    outer.setProperty('contentY', page.mapToItem(outer, QPointF()).y() + outer.property('contentY') - back.height() - 10)
+    QTest.qWait(100)
+    manager_top = outer.property("contentY")
     list_y = listing.property('contentY')
 
     def wheel(item, delta):
@@ -97,6 +99,8 @@ try:
 
     wheel(search, -1200)
     assert listing.property('contentY') == list_y
+    outer.setProperty('contentY', page.mapToItem(outer, QPointF()).y() + outer.property('contentY') - back.height() - 10)
+    QTest.qWait(80)
     wheel(listing, -1200)
     wait(lambda: listing.property('contentY') > list_y, 'Widget list did not scroll')
     wait(lambda: not listing.property('moving'), 'Widget list did not settle')
@@ -105,10 +109,12 @@ try:
     bottom_y = listing.property('contentY')
     wheel(listing, -1200)
     wait(lambda: listing.property('atYEnd') and not listing.property('moving'), 'Widget list did not settle at the end')
-    assert abs(outer.property('contentY')) < 1 and back.mapToScene(QPointF()).y() == back_y
+    assert find('openUmekoDesktopSettingsButton').isVisible()
+    outer.setProperty('contentY', manager_top)
+    QTest.qWait(100)
     wheel(listing, 1200)
     wait(lambda: listing.property('contentY') < bottom_y - 1, 'Widget list did not scroll back')
-    click('backFromDesktopPluginsButton')
+    click('openDesktopPluginsButton')
     assert outer.property('interactive'), 'Regular settings must be scrollable again'
     window.resize(1560, 1000)
     backend.setFontScale(1)
@@ -135,7 +141,7 @@ try:
     wait(lambda:find('desktopPluginSessionMenu').property('desiredOpen') and not find('desktopPluginSessionMenu').property('animating'),'Right click did not open menu')
     click('desktopPluginSettingsButton')
     wait(lambda:window.property('settingsTab')==3 and find('desktopPluginsPage').isVisible(),'Menu settings did not open Agent plugin management')
-    click('backFromDesktopPluginsButton');assert find('openDesktopPluginsButton').isVisible()
+    click('openDesktopPluginsButton');assert find('openDesktopPluginsButton').isVisible()
     window.setProperty('page','chat');QTest.qWait(100)
     manager.setSessionEnabled('git-viewer',False)
     click('desktopPluginMenuButton')

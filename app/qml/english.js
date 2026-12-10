@@ -1744,6 +1744,8 @@ var strings = {
   "编辑供应商与模型": "Edit provider and models",
   "编辑名称或替换 Key": "Edit name or replace key",
   "置顶": "Pin",
+  "管理已安装的 Widgets 和导入包": "Manage installed widgets and import packages",
+  "桌面行为、浏览器和自定义请求": "Desktop behavior, browser and custom requests",
   "能力、扩展、MCP 与运行配置": "Capabilities, extensions, MCP and runtime settings",
   "自动": "Auto",
   "自动压缩 compaction 重新加载 运行设置 自定义指令 提示词 instructions token 回答 上限": "auto compaction reload runtime settings instructions prompts tokens output limits",

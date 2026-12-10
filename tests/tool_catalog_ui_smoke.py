@@ -215,7 +215,7 @@ try:
     capture("65-tool-catalog-compact")
     click("backToPiButton")
     assert not page.isVisible()
-    click("backToAgentButton")
+    click("openPiSettingsButton")
     assert find("openPiSettingsButton").isVisible()
     assert not warnings, "\n".join(warnings)
     print("TOOL_CATALOG_OK: native registry provenance, MCP/extension/Skills/templates/commands, search/details, disabled MCP/draft preservation, navigation, virtualized lists, themes/resize")

@@ -90,7 +90,7 @@ try:
     click('discardRequestHeaderChanges');assert not editor.property('dirty')
     click('deleteRequestHeader_'+identifier);click('saveRequestHeaders');assert len(backend.requestHeaders)==5
     click('restoreRequestHeaders');assert backend.requestHeaders[1]['value']=='Umeko-Desktop'
-    click('backFromRequestHeaders');click('backFromUmekoDesktopButton');click('openUmekoDesktopSettingsButton')
+    click('backFromRequestHeaders');click('openUmekoDesktopSettingsButton');click('openUmekoDesktopSettingsButton')
     assert find('openRequestHeaders').isVisible() and not editor.isVisible()
     assert not warnings,'\n'.join(warnings)
     print('REQUEST_HEADERS_UI_OK: secondary page navigation and draft preservation, edit/add/omit/delete/save/reload/reset/invalid rollback, bilingual responsive fields')

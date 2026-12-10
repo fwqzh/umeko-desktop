@@ -11,7 +11,6 @@ Item {
     property bool editingProvider: false
     property bool editingCommon: false
     property bool multimodalOpen: false
-    readonly property bool widgetSettingsOpen: tab === 3 && agentPage.pluginsOpen
     property string editId: ""
     function openPluginManagement(identifier) { agentPage.openPlugins(identifier) }
     function openPluginImport() { agentPage.openPlugins("", true) }
@@ -213,23 +212,7 @@ Item {
             Connections { target: root; function onTabChanged() { settingsScroll.contentItem.contentY = 0 } }
             contentWidth: availableWidth; clip: true
             ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
-            ScrollBar.vertical.policy: root.widgetSettingsOpen ? ScrollBar.AlwaysOff : ScrollBar.AsNeeded
-            // The Widget manager owns its scrolling. Make the outer viewport
-            // inert on this route, including at the ends of the Widget list.
-            Binding {
-                target: settingsScroll.contentItem
-                property: "interactive"
-                value: false
-                when: root.widgetSettingsOpen
-            }
-            Connections {
-                target: root
-                function onWidgetSettingsOpenChanged() {
-                    if (!root.widgetSettingsOpen) return
-                    settingsScroll.contentItem.cancelFlick()
-                    settingsScroll.contentItem.contentY = 0
-                }
-            }
+            ScrollBar.vertical.policy: ScrollBar.AsNeeded
             Column {
                 id: settingsContent
                 width: settingsScroll.availableWidth; spacing: 18
@@ -436,11 +419,14 @@ Item {
                     }
                 }
 
-                AgentPage { id: agentPage; visible: root.tab === 3; width: parent.width; availableHeight: settingsScroll.availableHeight; onNavigated: Qt.callLater(() => settingsScroll.contentItem.contentY = 0) }
+                AgentPage { id: agentPage; visible: root.tab === 3; width: parent.width; availableHeight: settingsScroll.availableHeight; onReveal: header => Qt.callLater(() => {
+                    const flick = settingsScroll.contentItem
+                    flick.contentY = Math.min(header.mapToItem(flick.contentItem, 0, 0).y, Math.max(0, flick.contentHeight - flick.height))
+                }) }
 
                 AppearanceSettings { visible: root.tab === 5; width: parent.width }
                 AboutPage { visible: root.tab === 6; width: parent.width }
-                Item { visible: !root.widgetSettingsOpen; width: 1; height: 12 }
+                Item { width: 1; height: 12 }
             }
         }
     }

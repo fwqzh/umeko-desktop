@@ -11,152 +11,76 @@ Column {
     property bool desktopOpen: false
     property bool requestHeadersOpen: false
     property real availableHeight: 600
-    signal navigated()
-    function openPlugins(identifier, importZip) { piOpen = false; desktopOpen = false; pluginsOpen = true; if(identifier)pluginManager.selectedId=identifier; if(importZip)Qt.callLater(()=>pluginManager.openImport()) }
-    spacing: 18
-    onPiOpenChanged: { if (!piOpen) toolsOpen = false; else { pluginsOpen = false; desktopOpen = false; backend.piManagement.scan() }; navigated() }
-    onToolsOpenChanged: navigated()
-    onPluginsOpenChanged: navigated()
-    onDesktopOpenChanged: { requestHeadersOpen = false; if (desktopOpen) { piOpen = false; pluginsOpen = false }; navigated() }
-    onRequestHeadersOpenChanged: navigated()
-    onVisibleChanged: if (!visible) { piOpen = false; pluginsOpen = false; desktopOpen = false }
-    Button {
-        id: piCard
-        objectName: "openPiSettingsButton"
-        width: parent.width; implicitHeight: Theme.control(96); visible: !root.piOpen && !root.pluginsOpen && !root.desktopOpen
-        padding: 20; hoverEnabled: true
-        Accessible.name: I18n.t("配置 Pi Coding Agent")
-        HoverHandler { cursorShape: Qt.PointingHandCursor }
-        background: Rectangle { radius: 12; color: piCard.hovered ? Theme.hover : Theme.surface; border.color: piCard.activeFocus ? Theme.accent : Theme.line }
-        contentItem: Item {
-            Rectangle {
-                id: piIcon
-                width: Theme.icon(48); height: Theme.icon(48); radius: 10; color: Theme.accentBg
-                anchors.left: parent.left; anchors.verticalCenter: parent.verticalCenter
-                Image { anchors.fill: parent; source: "../icons/pi.svg"; sourceSize: Qt.size(96,96) }
-            }
-            Column {
-                anchors.left: piIcon.right; anchors.leftMargin: 16
-                anchors.right: piAction.left; anchors.rightMargin: 24
-                anchors.verticalCenter: parent.verticalCenter; spacing: 7
-                Row { spacing: 10
-                    Text { font.family: Theme.fontFamily; text: "Pi Coding Agent"; color: Theme.ink; font.pixelSize: Theme.font(16, visible); font.weight: Font.DemiBold }
-                    Text { font.family: Theme.fontFamily; text: "v" + backend.kernelVersion; color: Theme.muted; font.pixelSize: Theme.font(11, visible); anchors.verticalCenter: parent.verticalCenter }
-                }
-                Text { font.family: Theme.fontFamily; width: parent.width; text: I18n.t("能力、扩展、MCP 与运行配置"); color: Theme.muted; font.pixelSize: Theme.font(12, visible); elide: Text.ElideRight }
-            }
-            Row {
-                id: piAction; spacing: 7
-                anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
-                Text { font.family: Theme.fontFamily; text: I18n.t("配置"); color: Theme.accent; font.pixelSize: Theme.font(12, visible) }
-                Glyph { name: "chevron-right"; width: Theme.icon(14); height: Theme.icon(14); anchors.verticalCenter: parent.verticalCenter }
-            }
-        }
-        onClicked: root.piOpen = true
+    readonly property bool piExpanded: piOpen || search.text.trim().length > 0
+    signal reveal(Item header)
+    function openPlugins(identifier, importZip) {
+        pluginsOpen = true
+        reveal(pluginsHeader)
+        if (identifier) pluginManager.selectedId = identifier
+        if (importZip) Qt.callLater(() => pluginManager.openImport())
     }
-    Button {
-        id: pluginsCard
-        objectName: "openDesktopPluginsButton"
-        width: parent.width; implicitHeight: Theme.control(72); visible: !root.piOpen && !root.pluginsOpen && !root.desktopOpen
-        padding: 20; hoverEnabled: true
-        Accessible.name: I18n.t("Widgets")
+    onPiExpandedChanged: if (piExpanded) backend.piManagement.scan()
+    onToolsOpenChanged: reveal(piHeader)
+    onRequestHeadersOpenChanged: reveal(desktopHeader)
+    spacing: 10
+
+    component SectionHeader: Button {
+        id: header
+        required property string summary
+        required property Component artwork
+        required property bool expanded
+        width: parent.width
+        implicitHeight: Math.max(Theme.control(60), implicitContentHeight + 16)
+        leftPadding: 16; rightPadding: 16; topPadding: 8; bottomPadding: 8
+        focusPolicy: Qt.StrongFocus
+        hoverEnabled: true
+        Accessible.name: text
+        Accessible.description: summary
+        Accessible.checkable: true
+        Accessible.checked: expanded
+        Keys.onReturnPressed: event => { if (!event.isAutoRepeat) click(); event.accepted = true }
+        Keys.onEnterPressed: event => { if (!event.isAutoRepeat) click(); event.accepted = true }
         HoverHandler { cursorShape: Qt.PointingHandCursor }
-        background: Rectangle { radius: 12; color: pluginsCard.hovered ? Theme.hover : Theme.surface; border.color: pluginsCard.activeFocus ? Theme.accent : Theme.line }
+        background: Rectangle {
+            radius: 9
+            color: header.hovered ? Theme.hover : Theme.surface
+            border.color: header.activeFocus ? Theme.accent : Theme.line
+            border.width: header.activeFocus ? 2 : 1
+        }
         contentItem: RowLayout {
-            spacing: 16
-            Rectangle {
-                Layout.preferredWidth: Theme.icon(40); Layout.preferredHeight: Theme.icon(40)
-                radius: 10; color: "transparent"
-                IconImage { objectName: "pluginManagerArtwork"; anchors.centerIn: parent; source: "../icons/widget-manager.svg"; color: Theme.ink; width: Theme.icon(32); height: Theme.icon(32); sourceSize: Qt.size(96,96); fillMode: Image.PreserveAspectFit }
+            spacing: 12
+            Loader { sourceComponent: header.artwork; Layout.preferredWidth: Theme.icon(30); Layout.preferredHeight: Theme.icon(30) }
+            ColumnLayout {
+                Layout.fillWidth: true; spacing: 2
+                Text { text: header.text; font.family: Theme.fontFamily; font.pixelSize: Theme.font(14, visible); font.weight: Font.DemiBold; color: Theme.ink }
+                Text { text: header.summary; Layout.fillWidth: true; wrapMode: Text.Wrap; font.family: Theme.fontFamily; font.pixelSize: Theme.font(11, visible); color: Theme.muted }
             }
-            Text { font.family: Theme.fontFamily; text: I18n.t("Widgets"); color: Theme.ink; font.pixelSize: Theme.font(16, visible); font.weight: Font.DemiBold; Layout.fillWidth: true }
-            Glyph { name: "chevron-right"; width: Theme.icon(16); height: Theme.icon(16); color: Theme.muted }
+            Glyph { name: "chevron-right"; color: Theme.muted; rotation: header.expanded ? 90 : 0; Layout.preferredWidth: Theme.icon(15); Layout.preferredHeight: width }
         }
-        onClicked: root.openPlugins()
     }
-    Button {
-        id: desktopCard
-        objectName: "openUmekoDesktopSettingsButton"
-        width: parent.width; implicitHeight: Theme.control(72); visible: !root.piOpen && !root.pluginsOpen && !root.desktopOpen
-        padding: 20; hoverEnabled: true
-        Accessible.name: "Umeko Desktop"
-        HoverHandler { cursorShape: Qt.PointingHandCursor }
-        background: Rectangle { radius: 12; color: desktopCard.hovered ? Theme.hover : Theme.surface; border.color: desktopCard.activeFocus ? Theme.accent : Theme.line }
-        contentItem: RowLayout {
-            spacing: 16
-            Item {
-                Layout.preferredWidth: Theme.icon(40); Layout.preferredHeight: Theme.icon(40)
-                CharacterArt {
-                    objectName: "umekoDesktopSettingsArtwork"
-                    anchors.centerIn: parent; width: Theme.icon(42); height: width
-                    fallbackSource: "../icons/app.png"
-                    artwork: Character.personalityEnabled ? fallbackSource : Character.asset("avatarSmile", fallbackSource)
-                    sourceSize: Qt.size(256,256)
-                    fillMode: Image.PreserveAspectFit; mipmap: true
-                }
-            }
-            Text { font.family: Theme.fontFamily; text: "Umeko Desktop"; color: Theme.ink; font.pixelSize: Theme.font(16); font.weight: Font.DemiBold; Layout.fillWidth: true }
-            Glyph { name: "chevron-right"; width: Theme.icon(16); height: Theme.icon(16); color: Theme.muted }
-        }
-        onClicked: root.desktopOpen = true
-    }
-    PluginSessionModels {
-        width: parent.width; visible: profiles.length > 0 && !root.piOpen && !root.pluginsOpen && !root.desktopOpen
-    }
-    Column {
-        width: parent.width; visible: root.desktopOpen && !root.requestHeadersOpen; spacing: 14
-        RowLayout {
-            width: parent.width; spacing: 8
-            ActionButton { objectName: "backFromUmekoDesktopButton"; text: "Agent"; glyph: "arrow-left"; quiet: true; onClicked: root.desktopOpen = false }
-            Glyph { name: "chevron-right"; width: Theme.icon(13); height: Theme.icon(13) }
-            Text { font.family: Theme.fontFamily; text: "Umeko Desktop"; color: Theme.ink; font.pixelSize: Theme.font(14); font.weight: Font.Medium }
-            Item { Layout.fillWidth: true }
-        }
-        DesktopSettings { width: parent.width; onRequestHeadersRequested: root.requestHeadersOpen = true }
-    }
-    Column {
-        objectName: "customRequestsPage"
-        width: parent.width; visible: root.desktopOpen && root.requestHeadersOpen; spacing: 14
-        RowLayout {
-            width: parent.width; spacing: 8
-            ActionButton { objectName: "backFromRequestHeaders"; text: "Umeko Desktop"; glyph: "arrow-left"; quiet: true; onClicked: root.requestHeadersOpen = false }
-            Glyph { name: "chevron-right"; width: Theme.icon(13); height: Theme.icon(13) }
-            Text { Layout.fillWidth: true; text: I18n.t("自定义请求"); color: Theme.ink; font.family: Theme.fontFamily; font.pixelSize: Theme.font(14); font.weight: Font.Medium; elide: Text.ElideRight }
-        }
-        RequestHeadersSettings { width: parent.width }
-    }
-    Column {
-        width: parent.width; visible: root.pluginsOpen; spacing: 14
-        RowLayout {
-            id: widgetBreadcrumb
-            width: parent.width; spacing: 8
-            ActionButton { objectName: "backFromDesktopPluginsButton"; text: "Agent"; glyph: "arrow-left"; quiet: true; onClicked: root.pluginsOpen = false }
-            Glyph { name: "chevron-right"; width: Theme.icon(13); height: Theme.icon(13) }
-            Text { font.family: Theme.fontFamily; text: I18n.t("Widgets"); color: Theme.ink; font.pixelSize: Theme.font(14, visible); font.weight: Font.Medium }
-            Item { Layout.fillWidth: true }
-        }
-        DesktopPluginsPage {
-            id: pluginManager
-            width: parent.width
-            height: Math.max(0, root.availableHeight - widgetBreadcrumb.height - parent.spacing)
+
+    InputField { id: search; objectName: "piSettingsSearch"; width: parent.width; placeholderText: I18n.t("搜索 Pi 配置、工具、扩展…"); onTextChanged: if (text.trim()) root.toolsOpen = false }
+    SectionHeader {
+        id: piHeader; objectName: "openPiSettingsButton"
+        text: "Pi Coding Agent"; summary: "v" + backend.kernelVersion + " · " + I18n.t("能力、扩展、MCP 与运行配置")
+        expanded: root.piExpanded
+        artwork: Image { source: "../icons/pi.svg"; sourceSize: Qt.size(96,96); fillMode: Image.PreserveAspectFit }
+        onClicked: {
+            const wasOpen = expanded
+            if (search.text.trim()) search.clear()
+            root.piOpen = !wasOpen
+            if (root.piOpen) root.reveal(piHeader)
         }
     }
     Column {
         id: piSettingsBody
-        width: parent.width; visible: root.piOpen && !root.toolsOpen; spacing: 18
+        width: parent.width; visible: root.piExpanded && !root.toolsOpen; spacing: 18
         // The settings page is preloaded. Only marshal the catalog when the
         // visible Pi page is actually searching it.
         readonly property bool searching: visible && search.text.trim().length > 0
         readonly property string resourceSearchText: searching ? JSON.stringify(backend.agentResources) : ""
         readonly property string extensionSearchText: searching ? JSON.stringify(backend.piManagement.extensions) : ""
-        RowLayout { width: parent.width; spacing: 8
-            ActionButton { objectName: "backToAgentButton"; text: "Agent"; glyph: "arrow-left"; quiet: true; onClicked: root.piOpen = false }
-            Glyph { name: "chevron-right"; width: Theme.icon(13); height: Theme.icon(13) }
-            Text { font.family: Theme.fontFamily; text: I18n.t("Pi 配置"); color: Theme.ink; font.pixelSize: Theme.font(14, visible); font.weight: Font.Medium }
-            Item { Layout.fillWidth: true }
-            ActionButton { text: "GitHub"; glyph: "external-link"; quiet: true; onClicked: backend.openPiGithub() }
-        }
-        InputField { id: search; objectName: "piSettingsSearch"; width: parent.width; placeholderText: I18n.t("搜索 Pi 配置、工具、扩展…") }
+        ActionButton { anchors.right: parent.right; text: "GitHub"; glyph: "external-link"; quiet: true; onClicked: backend.openPiGithub() }
         SettingsFold {
             objectName: "piFold_kernel"; width: parent.width; title: I18n.t("内核与连接"); expanded: true; query: search.text
             searchTerms: I18n.t("版本 更新 version kernel npm 镜像 网络 证书 registry CA npmrc ") + JSON.stringify(backend.piManagement.npmConfig)
@@ -188,7 +112,7 @@ Column {
 
     }
     Column {
-        width: parent.width; visible: root.piOpen && root.toolsOpen; spacing: 14
+        width: parent.width; visible: root.piExpanded && root.toolsOpen; spacing: 14
         RowLayout {
             width: parent.width; spacing: 8
             ActionButton { objectName: "backToPiButton"; text: I18n.t("Pi 配置"); glyph: "arrow-left"; quiet: true; onClicked: root.toolsOpen = false }
@@ -198,4 +122,42 @@ Column {
         }
         ToolCatalog { width: parent.width; height: Math.max(360, root.availableHeight - 64) }
     }
+    SectionHeader {
+        id: pluginsHeader; objectName: "openDesktopPluginsButton"
+        text: I18n.t("Widgets"); summary: I18n.t("管理已安装的 Widgets 和导入包")
+        expanded: root.pluginsOpen
+        artwork: IconImage { objectName: "pluginManagerArtwork"; source: "../icons/widget-manager.svg"; color: Theme.ink; sourceSize: Qt.size(96,96); fillMode: Image.PreserveAspectFit }
+        onClicked: { root.pluginsOpen = !root.pluginsOpen; if (root.pluginsOpen) root.reveal(pluginsHeader) }
+    }
+    DesktopPluginsPage {
+        id: pluginManager; visible: root.pluginsOpen; width: parent.width
+        height: Math.max(300, root.availableHeight - pluginsHeader.height - root.spacing)
+    }
+    SectionHeader {
+        id: desktopHeader; objectName: "openUmekoDesktopSettingsButton"
+        text: "Umeko Desktop"; summary: I18n.t("桌面行为、浏览器和自定义请求")
+        expanded: root.desktopOpen
+        artwork: CharacterArt {
+            objectName: "umekoDesktopSettingsArtwork"; fallbackSource: "../icons/app.png"
+            artwork: Character.personalityEnabled ? fallbackSource : Character.asset("avatarSmile", fallbackSource)
+            sourceSize: Qt.size(256,256); fillMode: Image.PreserveAspectFit; mipmap: true
+        }
+        onClicked: { root.desktopOpen = !root.desktopOpen; if (root.desktopOpen) root.reveal(desktopHeader) }
+    }
+    Column {
+        width: parent.width; visible: root.desktopOpen && !root.requestHeadersOpen; spacing: 14
+        DesktopSettings { width: parent.width; onRequestHeadersRequested: root.requestHeadersOpen = true }
+    }
+    Column {
+        objectName: "customRequestsPage"
+        width: parent.width; visible: root.desktopOpen && root.requestHeadersOpen; spacing: 14
+        RowLayout {
+            width: parent.width; spacing: 8
+            ActionButton { objectName: "backFromRequestHeaders"; text: "Umeko Desktop"; glyph: "arrow-left"; quiet: true; onClicked: root.requestHeadersOpen = false }
+            Glyph { name: "chevron-right"; width: Theme.icon(13); height: Theme.icon(13) }
+            Text { Layout.fillWidth: true; text: I18n.t("自定义请求"); color: Theme.ink; font.family: Theme.fontFamily; font.pixelSize: Theme.font(14); font.weight: Font.Medium; elide: Text.ElideRight }
+        }
+        RequestHeadersSettings { width: parent.width }
+    }
+    PluginSessionModels { width: parent.width; visible: profiles.length > 0 }
 }
