@@ -12,7 +12,7 @@ jobs:
           - arm: before
             sha: f1d8077f3a480d353b432fe051c304f8084cab46
           - arm: after
-            sha: 3a9a53fbf9f99b05f9e07b447e4074ffb156c864
+            sha: 6f56a3c881f5942d30da53bc550949a20ce6f7d6
     timeout-minutes: 25
     env:
       PYTHONUTF8: '1'
@@ -44,6 +44,10 @@ jobs:
           ARM: ${{ matrix.arm }}
           SHOT_DIR: ../shots
         run: .venv/Scripts/python.exe ../harness/scripts/verify-448-workspace.py
+      - name: Run committed workspace group regression
+        if: matrix.arm == 'after'
+        working-directory: source
+        run: .venv/Scripts/python.exe tests/workspace_group_selection_ui_smoke.py
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: workspace-group-${{ matrix.arm }}
