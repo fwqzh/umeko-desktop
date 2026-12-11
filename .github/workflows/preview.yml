@@ -18,7 +18,7 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: 109ca307ec1af45d9b1fe4bc3e564fef8e8ee172
+          ref: 2c51ad3aa43ab3d52ad22288b8db4bc93502c301
           path: source
           fetch-depth: 2
           persist-credentials: false
@@ -36,7 +36,7 @@ jobs:
         shell: pwsh
         run: |
           foreach ($arm in 'before','after') {
-            $sha = if ($arm -eq 'before') {'bcd6c2778a8b7f975da9c828276b69c6a6a23f8c'} else {'109ca307ec1af45d9b1fe4bc3e564fef8e8ee172'}
+            $sha = if ($arm -eq 'before') {'84fd1df86d5c2ede59449dab842373cf91651f5e'} else {'2c51ad3aa43ab3d52ad22288b8db4bc93502c301'}
             git switch --detach $sha
             if ($LASTEXITCODE -ne 0) {exit 1}
             foreach ($scale in '1','1.25') {
@@ -68,7 +68,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh run download "$GITHUB_RUN_ID" --name issue-437-windows-screenshots --dir "$RUNNER_TEMP/images"
-          dest=screenshots/issue-437/windows
+          dest=screenshots/issue-437/windows-round2
           for arm in before after; do
             for scale in 1 1.25; do
               for theme in white dark; do
