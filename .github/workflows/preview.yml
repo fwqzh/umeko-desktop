@@ -18,9 +18,9 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: 3af5a3a39dc796700f3e2272be6adc938696f9d9
+          ref: b709bb122c5a00ff41d520817b269dd3d34aa118
           path: source
-          fetch-depth: 2
+          fetch-depth: 3
           persist-credentials: false
       - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
         with:
@@ -36,7 +36,7 @@ jobs:
         shell: pwsh
         run: |
           foreach ($arm in 'before','after') {
-            $sha = if ($arm -eq 'before') {'7a5c74dfa1e9782b0bb97a5054a0ea917492f422'} else {'3af5a3a39dc796700f3e2272be6adc938696f9d9'}
+            $sha = if ($arm -eq 'before') {'7a5c74dfa1e9782b0bb97a5054a0ea917492f422'} else {'b709bb122c5a00ff41d520817b269dd3d34aa118'}
             git switch --detach $sha
             if ($LASTEXITCODE -ne 0) {exit 1}
             & .venv/Scripts/python.exe scripts/build-umeko-core.py
@@ -70,7 +70,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh run download "$GITHUB_RUN_ID" --name issue-437-windows-screenshots --dir "$RUNNER_TEMP/images"
-          dest=screenshots/issue-437/windows-sync-3af5a3a
+          dest=screenshots/issue-437/windows-sync-b709bb1
           for arm in before after; do
             for scale in 1 1.25; do
               for theme in white dark; do
