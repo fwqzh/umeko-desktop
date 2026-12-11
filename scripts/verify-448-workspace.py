@@ -93,6 +93,7 @@ def run(directory):
         row = group.chat.append(store, "user", "all", message)
         wait(lambda: find("groupChatMessages").property("count") == 2, "fixture absent")
         name = "groupChatBubble_" + str(row["id"])
+        wait(lambda: (bubble := find(name)) and bubble.isVisible(), "Workspace bubble did not render")
         bubble = find(name)
         stack=[bubble]
         while stack:
