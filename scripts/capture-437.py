@@ -12,7 +12,7 @@ tmp=Path(tempfile.mkdtemp())
 os.environ.update(UMEKO_DATA_DIR=str(tmp/'profile'),PI_CODING_AGENT_DIR=str(tmp/'agent'),UMEKO_LANGUAGE='zh')
 source="""# 阅读记录 · Reading notes
 
-## 版本记录 · Release notes
+## 版本 `main` 记录 · **Release** notes
 
 简体：阅读设置。繁體：閱讀設定。
 
