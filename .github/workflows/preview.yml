@@ -14,7 +14,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: 28f50ffead50f41a5e0d17814b901fa12ad5b60c
+          ref: 9317b16072813df676db81a0f0c0bcf390fe28ef
           persist-credentials: false
       - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
         with:
@@ -49,8 +49,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh run download "$GITHUB_RUN_ID" -n screenshots-444 --dir "$RUNNER_TEMP/shots"
-          mkdir -p screenshots/windows
-          for name in before larger smaller; do cp "$RUNNER_TEMP/shots/$name.png" screenshots/windows/; done
-          git add screenshots/windows
+          mkdir -p screenshots/window-wide
+          for name in before larger smaller settings; do cp "$RUNNER_TEMP/shots/$name.png" screenshots/window-wide/; done
+          git add screenshots/window-wide
           git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -m "Publish native Windows shortcut evidence"
           git push origin HEAD:assets/444-chat-font-shortcuts
