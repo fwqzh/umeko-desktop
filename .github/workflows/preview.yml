@@ -34,3 +34,23 @@ jobs:
           name: screenshots-444
           path: captures/*.png
           if-no-files-found: error
+  publish-screenshots:
+    needs: capture
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: assets/444-chat-font-shortcuts
+      - name: Publish the three synthetic-data screenshots
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download "$GITHUB_RUN_ID" -n screenshots-444 --dir "$RUNNER_TEMP/shots"
+          mkdir -p screenshots/windows
+          for name in before larger smaller; do cp "$RUNNER_TEMP/shots/$name.png" screenshots/windows/; done
+          git add screenshots/windows
+          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -m "Publish native Windows shortcut evidence"
+          git push origin HEAD:assets/444-chat-font-shortcuts
