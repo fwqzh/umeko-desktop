@@ -10,9 +10,9 @@ jobs:
       matrix:
         include:
           - arm: before
-            sha: f1d8077f3a480d353b432fe051c304f8084cab46
+            sha: 4fe05f55f71dfb1d819729cc6d154426aa6384fa
           - arm: after
-            sha: 6f56a3c881f5942d30da53bc550949a20ce6f7d6
+            sha: a8d2937ba198e79d4db6a4add29f1f91d2e38f6f
     timeout-minutes: 25
     env:
       PYTHONUTF8: '1'
