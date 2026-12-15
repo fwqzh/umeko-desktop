@@ -396,6 +396,46 @@ class PetTests(unittest.TestCase):
         with self.assertRaises(ValueError):import_pack(bad,self.pet.pack_directory)
         self.assertEqual(self.pet.config['appearance'],'fixture');self.assertFalse((self.path/'escape.png').exists())
         with self.assertRaises(ValueError):import_pack(folder/'pet.json',self.pet.pack_directory)
+    def test_renderer_selection_survives_restart_and_removal(self):
+        image = self.image()
+        name = 'companion-test'
+        manifest = {'format': 'umeko-pet', 'version': 1, 'id': name, 'name': 'Companion',
+                    'renderer': 'kurocat-2d-v1', 'states': {'idle': image.name}}
+        source = image.parent / 'pet.json'
+        source.write_text(json.dumps(manifest))
+        import_pack(source, self.pet.pack_directory)
+        self.pet.load_packs()
+        self.pet.configure({'appearance': name})
+        self.manager.close()
+        second = DesktopPlugins(self.host)
+        self.addCleanup(second.close)
+        self.assertEqual(second.pet.config['appearance'], name)
+        self.assertEqual(second.pet.state['renderer'], 'kurocat-2d-v1')
+        second.pet.ui('removeAppearance', {'id': name})
+        self.assertEqual(second.pet.config['appearance'], 'yanami')
+        self.assertFalse((second.pet.pack_directory / name).exists())
+
+    def test_unknown_renderer_falls_back_without_loading_code_or_paths(self):
+        image = self.image()
+        manifest = {'format': 'umeko-pet', 'version': 1, 'id': 'future-cat', 'name': 'Future',
+                    'renderer': 'future-engine-v9', 'states': {'idle': 'idle.png'}}
+        archive = self.path / 'future.zip'
+        with zipfile.ZipFile(archive, 'w') as bundle:
+            bundle.write(image, 'idle.png')
+            bundle.writestr('pet.json', json.dumps(manifest))
+            bundle.writestr('Engine.js', 'throw new Error("must never run")')
+        import_pack(archive, self.pet.pack_directory)
+        self.pet.load_packs()
+        self.pet.configure({'appearance': 'future-cat'})
+        self.assertEqual(self.pet.state['renderer'], '')
+        self.assertTrue(self.pet.state['source'].endswith('/future-cat/idle.png'))
+        installed = self.pet.pack_directory / 'future-cat'
+        self.assertFalse((installed / 'Engine.js').exists())
+        manifest['renderer'] = '../Engine.js'
+        (installed / 'pet.json').write_text(json.dumps(manifest))
+        with self.assertRaises(ValueError):
+            read_pack(installed)
+
     def test_persisted_preferences_and_disabling_survive_new_manager(self):
         self.pet.configure({'visible':True,'paused':True,'size':224});self.manager.setEnabled('desktop-pet',False)
         self.manager.close();second=DesktopPlugins(self.host);self.addCleanup(second.close)

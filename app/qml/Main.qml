@@ -106,6 +106,10 @@ ApplicationWindow {
     }
     Connections {
         target:backend.desktopPlugins.pet
+        function onDropInstallFinished(id, name, error) {
+            dropNotice.packId = id
+            dropNotice.message = error ? I18n.t(error) : I18n.t("已安装桌宠：") + name
+        }
         function onRemindersRequested() {
             if(petReminderWindowLoader.item)petReminderWindowLoader.item.present()
             else petReminderWindowLoader.active=true
@@ -456,7 +460,12 @@ ApplicationWindow {
         if (window.visibility === Window.Minimized) window.showNormal()
         window.raise(); window.requestActivate(); composer.focusInput(); dropFocusTimer.restart()
     }
-    function acceptChatFiles(urls) { const accepted = backend.addAttachments(JSON.stringify(urls)); if (accepted) { modelPopup.close(); focusChatInput() }; return accepted }
+    function acceptChatFiles(urls, dropped) {
+        const files = dropped ? urls.filter(url => !backend.desktopPlugins.pet.consumeDroppedPack(url)) : urls
+        const attached = files.length && backend.addAttachments(JSON.stringify(files))
+        if (attached) { modelPopup.close(); focusChatInput() }
+        return !!attached || files.length !== urls.length
+    }
     function attachChatFile(path) { backend.attachChatboxFile(path); imageViewer.close(); focusChatInput() }
     function attachChatUrl(url) { backend.attachChatboxUrl(url); focusChatInput() }
     function previewChatWeb(item, conversation) {
@@ -2015,6 +2024,32 @@ ApplicationWindow {
                 onOpenModels: modelPopup.toggle()
                 onChooseFiles: attachmentDialog.open()
                 onMessageSent: if (!conversation.followTail) conversation.jumpToLatest()
+            }
+            Frame {
+                id: dropNotice
+                objectName: "petDropNotice"
+                property string packId: ""
+                property string message: ""
+                visible: !!message && window.page === "chat"
+                anchors.horizontalCenter: composer.horizontalCenter
+                anchors.bottom: composer.top
+                anchors.bottomMargin: 8
+                background: Rectangle { color: Theme.surface; radius: 8; border.color: Theme.line }
+                z: 101
+                width: Math.min(implicitWidth, composer.width)
+                RowLayout {
+                    anchors.fill: parent
+                    Label { color: Theme.ink; text: dropNotice.message; textFormat: Text.PlainText; wrapMode: Text.Wrap; Layout.fillWidth: true }
+                    Button {
+                        objectName: "useDroppedPet"; text: I18n.t("使用"); visible: !!dropNotice.packId
+                        onClicked: {
+                            const result = backend.desktopPlugins.pet.ui("selectAppearance", {id: dropNotice.packId})
+                            dropNotice.packId = ""
+                            dropNotice.message = result.ok ? "" : result.error
+                        }
+                    }
+                    Button { text: I18n.t("关闭"); onClicked: dropNotice.message = "" }
+                }
             }
             Text {
                 id: archiveNotice

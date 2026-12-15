@@ -171,11 +171,11 @@ ColumnLayout {
     Label {
         objectName: "kuroTypingHint"
         Layout.fillWidth: true
-        visible: root.cfg.appearance === "kurocat"
+        visible: (root.snapshot.state || {}).renderer === "kurocat-2d-v1"
         wrapMode: Text.Wrap
         text: root.sdk.t(Qt.platform.os === "windows"
-            ? "黑猫会跟随桌面打字动作抬爪，只感知键盘活动。"
-            : "在 Umeko 中打字时，黑猫会跟着抬爪，只感知键盘活动。")
+            ? "在 Umeko 中按键时，黑猫会按对应键帽。在其他窗口打字时，只会跟随打字动作抬爪。"
+            : "在 Umeko 中按键时，黑猫会按对应键帽。")
         color: root.sdk.colors.muted
         font.pixelSize: 12 * root.sdk.scale
     }
@@ -201,7 +201,7 @@ ColumnLayout {
     Flow {
         Layout.fillWidth:true;spacing:8
         PetButton {objectName:"desktopPetImportAppearanceButton";text:root.sdk.t("导入形象…");enabled:root.sdk.active && !root.snapshot.state.importing;onClicked:picker.open()}
-        PetButton {text:root.sdk.t("删除形象");enabled:root.sdk.active && !!root.packs[appearance.currentIndex] && !root.packs[appearance.currentIndex].builtin;onClicked:removeDialog.open()}
+        PetButton {objectName:"desktopPetRemoveButton";text:root.sdk.t("删除形象");enabled:root.sdk.active && !!root.packs[appearance.currentIndex] && !root.packs[appearance.currentIndex].builtin;onClicked:removeDialog.open()}
         PetButton {text:root.sdk.t("重置位置");enabled:root.sdk.active;onClicked:root.call("resetPosition",{})}
     }
     Label {visible:!!root.snapshot.state.importing;text:root.sdk.t("正在验证动画形象…");color:root.sdk.colors.muted;font.pixelSize:12*root.sdk.scale}
@@ -219,7 +219,7 @@ ColumnLayout {
         CheckBox {text:root.sdk.t("暂停动作");checked:!!root.cfg.paused;enabled:root.sdk.active;palette.windowText:root.sdk.colors.ink;onToggled:root.call("configure",{paused:checked})}
     }
     Dialog {
-        id:removeDialog;title:root.sdk.t("删除形象");width:320*root.sdk.scale;modal:true;standardButtons:Dialog.Ok | Dialog.Cancel
+        id:removeDialog;objectName:"desktopPetRemoveDialog";title:root.sdk.t("删除形象");width:320*root.sdk.scale;modal:true;standardButtons:Dialog.Ok | Dialog.Cancel
         Label {text:root.sdk.t("删除所选形象？当前形象会先恢复为八奈见。");wrapMode:Text.Wrap;width:280;color:root.sdk.colors.ink}
         onAccepted:root.call("removeAppearance",{id:root.cfg.appearance})
     }

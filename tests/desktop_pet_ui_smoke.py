@@ -280,6 +280,88 @@ def reminder_card_smoke():
     pet.reminders.clock=lambda:datetime.now(timezone.utc)
     pet.ui('configure',{'paused':False})
 
+def check_pet_drop(archive):
+    import shutil
+    from zipfile import ZipFile
+    from PySide6.QtCore import QEventLoop, QMimeData, QTimer, QUrl
+    from PySide6.QtGui import QDragEnterEvent, QDragMoveEvent, QDropEvent
+
+    main.setProperty('page', 'chat')
+    wait(lambda: find('promptInput').isVisible(), 'Main composer not visible')
+    skip = find('dismissProviderWelcome')
+    if skip and skip.isVisible():
+        skip.clicked.emit()
+    composer = find('promptInput')
+    draft = '仅在本机安装桌宠'
+    composer.setProperty('text', draft)
+    before = (pet.config['appearance'], pet.config['visible'], pet.assistantStatus['id'])
+
+    def drop(path):
+        point = composer.mapToScene(composer.boundingRect().center()).toPoint()
+        mime = QMimeData()
+        mime.setUrls([QUrl.fromLocalFile(str(path))])
+        app.sendEvent(main, QDragEnterEvent(point, Qt.CopyAction, mime, Qt.LeftButton, Qt.NoModifier))
+        app.sendEvent(main, QDragMoveEvent(point, Qt.CopyAction, mime, Qt.LeftButton, Qt.NoModifier))
+        event = QDropEvent(QPointF(point), Qt.CopyAction, mime, Qt.LeftButton, Qt.NoModifier)
+        app.sendEvent(main, event)
+        assert event.isAccepted()
+
+    def install(path):
+        # Let the normal Qt event loop service the decoder worker's queued result.
+        loop = QEventLoop()
+        results = []
+        def finished(identifier, name, error):
+            results.append((identifier, error))
+            loop.quit()
+        pet.dropInstallFinished.connect(finished)
+        timer = QTimer()
+        timer.setSingleShot(True)
+        timer.timeout.connect(loop.quit)
+        timer.start(20000)
+        try:
+            drop(path)
+            if not results:
+                loop.exec()
+        finally:
+            timer.stop()
+            pet.dropInstallFinished.disconnect(finished)
+        assert len(results) == 1, path
+        return results[0]
+
+    ordinary = archive.with_name('ordinary.zip')
+    with ZipFile(ordinary, 'w') as bundle:
+        bundle.writestr('notes.txt', 'synthetic')
+    with patch.object(backend.adapter, 'complete', side_effect=AssertionError('Unexpected model call')) as generate:
+        drop(ordinary)
+        wait(lambda:len(backend.attachments) == 1, 'Ordinary ZIP did not remain an attachment')
+        assert backend.attachments[0]['name'] == 'ordinary.zip'
+        assert install(archive) == ('kurocat-companion', '')
+        assert (pet.config['appearance'], pet.config['visible'], pet.assistantStatus['id']) == before
+        notice = find('petDropNotice')
+        assert notice.isVisible() and notice.property('packId') == 'kurocat-companion'
+        assert main.grabWindow().save(str(out / 'pet-drop-installed.png'))
+        find('useDroppedPet').clicked.emit()
+        wait(lambda:pet.config['appearance'] == 'kurocat-companion', 'Explicit use did not select the pet')
+        assert pet.config['visible'] == before[1] and pet.assistantStatus['id'] == before[2]
+        for case in ('duplicate', 'traversal', 'oversized-manifest', 'corrupt'):
+            source = archive.with_name(case + '.umeko-pet.zip')
+            if case == 'duplicate':
+                shutil.copyfile(archive, source)
+            elif case == 'corrupt':
+                source.write_bytes(b'invalid archive')
+            else:
+                with ZipFile(source, 'w') as bundle:
+                    bundle.writestr('pet.json', ' ' * 66000 if case == 'oversized-manifest' else '{"format":"umeko-pet"}')
+                    if case == 'traversal':
+                        bundle.writestr('../escape.png', b'x')
+            identifier, error = install(source)
+            assert not identifier and error and notice.property('message'), case
+        assert len(backend.attachments) == 1 and composer.property('text') == draft
+        assert pet.config['appearance'] == 'kurocat-companion'
+        assert sum(row['id'] == 'kurocat-companion' for row in pet.appearances) == 1
+        generate.assert_not_called()
+
+
 try:
     window_loader=main.findChild(QObject,'desktopPetWindowLoader')
     assert pet.running and pet.visible and pet.config['alwaysOnTop']
@@ -295,6 +377,51 @@ try:
     wait(lambda:find('desktopPetAppearancePicker').property('count')==len(pet.appearances),'Appearance list did not load')
     assert {'yanami','komari','whale-girl','doubao'} <= {row['id'] for row in pet.appearances}
     assert all(row['builtin'] for row in pet.appearances)
+    from PySide6.QtCore import QUrl
+    import subprocess
+    archive = Path(temp.name) / 'KuroCat.zip'
+    subprocess.run([sys.executable, str(ROOT / 'art/desktop-pets/kurocat/export.py'), str(archive)], check=True)
+    click('desktopPetImportAppearanceButton')
+    wait(lambda: menu_object(find('desktopPetSettings'), 'picker.visible'), 'Import dialog did not open')
+    settings = find('desktopPetSettings')
+    path = json.dumps(QUrl.fromLocalFile(str(archive)).toString())
+    menu_object(settings, 'picker.selectedFile = ' + path + '; picker.accepted()')
+    def imported_in_picker():
+        picker = find('desktopPetAppearancePicker')
+        return picker and menu_object(picker, 'indexOfValue("kurocat-companion")') >= 0
+    wait(imported_in_picker, 'Data-only ZIP did not import')
+    menu_object(find('desktopPetSettings'), 'picker.close()')
+    combo = find('desktopPetAppearancePicker')
+    index = menu_object(combo, 'indexOfValue("kurocat-companion")')
+    combo.setProperty('currentIndex', index)
+    combo.activated.emit(index)
+    wait(lambda: pet.config['appearance'] == 'kurocat-companion', 'Imported cat was not selected')
+    pet.ui('show', {})
+    wait(lambda: find('kuroLiveCanvas') is not None, 'Trusted renderer was not loaded')
+    canvas = find('kuroLiveCanvas')
+    for key, cap in ((Qt.Key_A, 'a'), (Qt.Key_J, 'j'), (Qt.Key_A, 'a')):
+        QTest.keyPress(main, key)
+        held = 'cat && cat.heldKeys.get(' + str(int(key)) + ')'
+        assert menu_object(canvas, held + ' && cat.heldKeys.get(' + str(int(key)) + ').specId') == cap
+        QTest.qWait(120)
+        pet_window = main.findChild(QObject, 'desktopPetWindow')
+        assert pet_window.grabWindow().save(str(out / ('imported-key-' + cap + '.png')))
+        QTest.keyRelease(main, key)
+    QCursor.setPos(QPoint(600, 130))
+    wait(lambda: menu_object(canvas, 'cat && cat.leftPaw.mode === "mouse"'), 'Mouse grip missing')
+    QTest.keyPress(main, Qt.Key_J)
+    assert menu_object(canvas, 'cat.heldKeys.get(74).side') == 'right'
+    QTest.qWait(130)
+    assert pet_window.grabWindow().save(str(out / 'imported-mouse-and-key.png'))
+    QTest.keyRelease(main, Qt.Key_J)
+    wait(lambda: find('desktopPetRemoveButton').property('enabled'), 'Imported pack cannot be removed')
+    click('desktopPetRemoveButton')
+    dialog = find('desktopPetSettings').findChild(QObject, 'desktopPetRemoveDialog')
+    wait(lambda: dialog.property('visible'), 'Removal confirmation missing')
+    dialog.accept()
+    wait(lambda: pet.config['appearance'] == 'yanami' and not (pet.pack_directory / 'kurocat-companion').exists(),
+         'Removing the active pack did not restore the default')
+    pet.ui('hide', {})
     pet.ui('selectAppearance', {'id': 'kurocat'})
     hint = find('kuroTypingHint')
     wait(lambda: hint.isVisible(), 'KuroCat typing description did not appear')
@@ -614,6 +741,7 @@ try:
     assert not relevant,'\n'.join(relevant)
     assert not notification_calls,'Reminder UI used a task/native/tray notification sender'
     (out/'result.json').write_text(json.dumps({'settings':'passed','reminderCrud':'passed','localDateValidation':'passed','reminderNavigation':'passed','reminderCardStaleAndRemove':'passed','reminderBilingualScreenshots':'passed','notificationCalls':len(notification_calls),'animation':'passed','click':'passed','drag':'passed','contextMenu':'passed','pinToggles':50,'menuActionsAfterPinToggles':len(restored),'sizeSubmenu':'passed','appearanceSubmenu':'passed','reminderSubmenu':'passed','hiddenDecoderReleased':True,'warnings':relevant},indent=2),encoding='utf-8')
+    check_pet_drop(archive)
     print('Desktop pet offscreen Qt acceptance passed')
 finally:
     backend.close()

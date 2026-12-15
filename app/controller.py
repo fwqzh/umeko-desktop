@@ -1658,29 +1658,38 @@ class Controller(ImageProvidersMixin, AuxiliaryVisionMixin, CharactersMixin, Com
 
     @Slot(str, result=bool)
     def addAttachments(self, raw):
-        if self._view.busy and self._view.phase != "running":
+        try:
+            urls = json.loads(raw)
+        except (ValueError, TypeError):
+            self.toast.emit("无法读取附件")
+            return False
+        return self._add_attachments(self._view, urls)
+
+    def _add_attachments(self, view, urls):
+        if view.busy and view.phase != "running":
             self.toast.emit("Pi 加载完成后可添加附件")
             return False
         accepted = False
-        encode_image = not self._cowork.image_paths_only(self._view)
+        encode_image = not self._cowork.image_paths_only(view)
         try:
-            for url in json.loads(raw):
+            for url in urls:
                 parsed = QUrl(url)
                 if not parsed.isLocalFile():
                     continue
                 item = self._file_attachment(url, encode_image=encode_image)
                 if item is None: continue
-                if any(existing["path"] == item["path"] for existing in self._view.attachments):
+                if any(existing["path"] == item["path"] for existing in view.attachments):
                     accepted = True
                     continue
-                if len(self._view.attachments) >= 20:
+                if len(view.attachments) >= 20:
                     self.toast.emit("一次最多添加 20 个附件")
                     break
-                self._view.attachments.append(item)
+                view.attachments.append(item)
                 accepted = True
         except (ValueError, OSError):
             self.toast.emit("无法读取附件")
-        self.attachmentsChanged.emit()
+        if view is self._view:
+            self.attachmentsChanged.emit()
         return accepted
 
     def _file_attachment(self, url, *, encode_image=True, include_web=False):

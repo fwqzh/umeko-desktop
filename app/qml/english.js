@@ -1,5 +1,11 @@
 .pragma library
 var strings = {
+  "桌宠 ZIP 损坏，无法安装": "The pet ZIP is damaged and could not be installed.",
+  "已安装桌宠：": "Pet installed: ",
+  "使用": "Use",
+  "ZIP 目录过大，无法安全识别桌宠包": "The ZIP index is too large to safely identify the pet pack.",
+  "桌宠清单超限或已加密": "The pet manifest is oversized or encrypted.",
+  "无法读取桌宠清单 pet.json": "Could not read the pet manifest pet.json.",
   "全局智能体拥有独立、持久的上下文。可与普通会话或其他全局智能体直接通信，跟踪进度与结果。": "Super Agents keep their own conversations and exchange messages, progress and results with other agents and chats.",
   "全局智能体拥有独立的对话和上下文，可以与普通会话或其他全局智能体直接通信。": "Super Agents have independent conversations and can message other agents and ordinary sessions directly.",
   "会话消息按到达顺序排队。可删除待处理的消息或移到队首，优先处理不会打断当前任务。": "Messages are queued in order. Remove or prioritize pending messages without interrupting the current task.",
@@ -1087,8 +1093,8 @@ var strings = {
   "笑容": "Smile",
   "试听": "Preview sound",
   "自定义": "Custom",
-  "黑猫会跟随桌面打字动作抬爪，只感知键盘活动。": "KuroCat taps along as you type across the desktop. It senses keyboard activity only.",
-  "在 Umeko 中打字时，黑猫会跟着抬爪，只感知键盘活动。": "KuroCat taps along as you type in Umeko. It senses keyboard activity only.",
+  "在 Umeko 中按键时，黑猫会按对应键帽。在其他窗口打字时，只会跟随打字动作抬爪。": "KuroCat presses matching keycaps in Umeko. In other windows, it taps along with typing activity.",
+  "在 Umeko 中按键时，黑猫会按对应键帽。": "KuroCat presses matching keycaps as you type in Umeko.",
   "说话时有声音": "Play sounds when speaking",
   "关闭桌宠声音": "Mute desktop pet",
   "开启桌宠声音": "Unmute desktop pet",

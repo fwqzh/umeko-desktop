@@ -11,13 +11,14 @@ import random
 import re
 import time
 import uuid
+import zipfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from PySide6.QtCore import QObject, QPoint, Property, QTimer, QUrl, Qt, Signal, Slot, QTextBoundaryFinder
 
 from .pet_input import PetInputMask
-from .pet_packs import BUILTIN_APPEARANCES, STATES, import_pack, read_pack
+from .pet_packs import BUILTIN_APPEARANCES, KUROCAT_RENDERER, STATES, import_pack, is_dropped_pet_pack, read_pack
 from .pet_typing import PetTyping
 from .pet_voice import PetVoice
 
@@ -68,6 +69,8 @@ class DesktopPet(QObject):
     remindersRequested = Signal()
     resetPositionRequested = Signal()
     imported = Signal(str, object)
+    dropInstallFinished = Signal(str, str, str)
+    _dropChecked = Signal(object, str, object)
     reminderCardChanged = Signal()
     reminderPresented = Signal(object)
 
@@ -96,6 +99,7 @@ class DesktopPet(QObject):
         self._executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix='pet-import')
         self._input_mask = PetInputMask(self)
         self._future = None
+        self._dropChecked.connect(self._finish_drop, Qt.QueuedConnection)
         self.directory = manager.root / 'state' / ID
         self._reminder_card = []
         self._reminder_selection = {'id': '', 'create': False, 'serial': 0}
@@ -119,9 +123,14 @@ class DesktopPet(QObject):
             self.last_error = '桌宠配置或形象不可用，已恢复默认设置'
             self.configure(DEFAULTS, persist=False)
 
+    def _renderer(self, pack):
+        if pack.get('renderer') == KUROCAT_RENDERER and 'kurocat' in self._packs and not self._rare_idle:
+            return KUROCAT_RENDERER
+        return ''
+
     def _sync_typing(self):
-        self._typing.set_active(self.visible and self._config["appearance"] == "kurocat"
-                                and not self._config["paused"])
+        pack = self._packs.get(self._config['appearance'], {})
+        self._typing.set_active(self.visible and not self._config['paused'] and self._renderer(pack) == KUROCAT_RENDERER)
 
     def load_packs(self):
         self._input_mask.clear()
@@ -200,13 +209,18 @@ class DesktopPet(QObject):
     @Property('QVariantMap', notify=changed)
     def state(self):
         pack = self._packs.get(self._config['appearance']) or self._packs.get('yanami', {})
-        asset = pack.get('states', {}).get(self.motion.state) or pack.get('states', {}).get('idle', '')
+        renderer = self._renderer(pack)
+        # The host owns interactive artwork and code. The archive's state images
+        # remain usable by hosts without this renderer.
+        visual = self._packs['kurocat'] if renderer == KUROCAT_RENDERER else pack
+        asset = visual.get('states', {}).get(self.motion.state) or visual.get('states', {}).get('idle', '')
         if self._rare_idle:
             asset = pack['rareIdle']['image']
-        source = QUrl.fromLocalFile(str(pack['directory'] / asset)).toString() if asset else ''
-        top = pack.get('images', {}).get(asset, {}).get('contentTop', 0)
+        source = QUrl.fromLocalFile(str(visual['directory'] / asset)).toString() if asset else ''
+        top = visual.get('images', {}).get(asset, {}).get('contentTop', 0)
         top = top if type(top) in (int, float) and 0 <= top <= 1 else 0
-        return {'action': self.motion.state, 'source': source, 'animated': pack.get('images', {}).get(asset, {}).get('animated', not self._rare_idle),
+        return {'action': self.motion.state, 'source': source, 'animated': visual.get('images', {}).get(asset, {}).get('animated', not self._rare_idle),
+                'renderer': renderer,
                 'rareIdle': self._rare_idle,
                 'contentTop': top,
                 'appearance': pack.get('id', 'yanami'), 'name': pack.get('name', ''), 'running': self.running,
@@ -492,6 +506,52 @@ class DesktopPet(QObject):
             self.savePosition(-1, -1)
             return self.status()
         raise ValueError('未知的桌宠方法，请读取 widgets.docs')
+
+    @Slot(str, result=bool)
+    def consumeDroppedPack(self, url):
+        local = QUrl(url)
+        if not local.isLocalFile():
+            return False
+        path = Path(local.toLocalFile())
+        if path.suffix.lower() != '.zip' or path.is_dir() or self.closed:
+            return False
+        view = self.b._view
+
+        def inspect_and_install():
+            if not is_dropped_pet_pack(path):
+                return None
+            pack = import_pack(path, self.pack_directory)
+            return (pack['id'], pack['name'], '')
+
+        future = self._executor.submit(inspect_and_install)
+
+        def finished(result):
+            if self.closed:
+                return
+            try:
+                pack = result.result()
+            except zipfile.BadZipFile:
+                pack = ('', '', '桌宠 ZIP 损坏，无法安装')
+            except Exception as error:
+                pack = ('', '', str(error))
+            try:
+                self._dropChecked.emit(view, url, pack)
+            except RuntimeError:
+                pass  # Application shut down during the import.
+        future.add_done_callback(finished)
+        return True
+
+    def _finish_drop(self, view, url, pack):
+        if self.closed:
+            return
+        if pack is None:
+            self.b._add_attachments(view, [url])
+        else:
+            identifier, name, error = pack
+            if identifier:
+                self.load_packs()
+                self.changed.emit()
+            self.dropInstallFinished.emit(identifier, name, error)
 
     def begin_import(self, source):
         if self.importing or self.closed:

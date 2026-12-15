@@ -32,7 +32,7 @@ Window {
     property string kuroGesture: ""
     property string pawPose: ""
     property bool nextLeft: true
-    readonly property bool tracking: visible && appearanceId === "kurocat" && !config.paused
+    readonly property bool tracking: visible && state.renderer === "kurocat-2d-v1" && !config.paused
     readonly property string overlayPose: kuroGesture || (tracking ? pawPose : "")
     onTrackingChanged: if (!tracking) pawPose = ""
     Connections {
@@ -60,7 +60,7 @@ Window {
                                 + 3 * (dy < -0.10 ? -1 : dy > 0.10 ? 1 : 0)
         }
     }
-    readonly property url spriteSource: overlayPose && state.appearance === "kurocat"
+    readonly property url spriteSource: overlayPose && state.renderer === "kurocat-2d-v1"
         ? String(state.source).replace(/[^/]+$/, overlayPose + ".webp") : state.source
     property string appearanceId: state.appearance
     onAppearanceIdChanged: kuroGesture = ""
@@ -496,7 +496,7 @@ Window {
             if(mouse.button!==Qt.LeftButton)return
             if(root.dragged){root.shiftedForBubble=0;root.constrain();root.pet.savePosition(root.x,root.y+Math.round(root.extraBubbleHeight))}
             else {
-                if (root.appearanceId === "kurocat" && !root.config.paused) {
+                if (root.state.renderer === "kurocat-2d-v1" && !root.config.paused) {
                     const imageHeight = width * 352 / 336
                     const x = mouse.x / width
                     const y = (mouse.y - height + imageHeight) / imageHeight

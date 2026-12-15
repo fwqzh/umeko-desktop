@@ -14,6 +14,7 @@ from PySide6.QtGui import QImageReader
 
 STATES = ('idle', 'thinking', 'working', 'waiting', 'done', 'error')
 BUILTIN_APPEARANCES = ('yanami', 'komari', 'tiara', 'whale-girl', 'doubao', 'kurocat')
+KUROCAT_RENDERER = 'kurocat-2d-v1'
 MAX_BYTES = 128 * 1024 * 1024
 
 
@@ -62,6 +63,9 @@ def read_pack(folder, check=False):
         raise ValueError('形象 id 需要 1–48 位小写字母、数字或短横线，以字母开头')
     if not isinstance(value.get('name'), str) or not value['name'].strip() or len(value['name']) > 48:
         raise ValueError('形象名称需要 1–48 个字符')
+    renderer = value.get('renderer')
+    if renderer is not None and (not isinstance(renderer, str) or not re.fullmatch('[a-z][a-z0-9-]{0,47}', renderer)):
+        raise ValueError('renderer 必须为 1–48 位的渲染器标识')
     if 'persona' in value and (not isinstance(value['persona'], str) or len(value['persona']) > 1000):
         raise ValueError('可选 persona 人物设定必须是最多 1000 字符的文本')
     states = value.get('states')
@@ -93,6 +97,52 @@ def read_pack(folder, check=False):
         if not isinstance(lines, list) or not 1 <= len(lines) <= 16 or any(not isinstance(s, str) or not s.strip() or len(s) > 120 for s in lines):
             raise ValueError('每种互动台词需要 1–16 条、每条最多 120 字')
     return {**value, 'images': info or value.get('images', {})}
+
+
+def is_dropped_pet_pack(path):
+    """Inspect only the manifest. Installation always goes through import_pack."""
+    if path.suffix.lower() != '.zip':
+        return False
+    if path.name.lower().endswith('.umeko-pet.zip'):
+        return True
+    with path.open('rb') as stream:
+        # ZipFile materializes the entire central directory. Bound its reads
+        # before letting an untrusted archive reach that constructor.
+        end = zipfile._EndRecData(stream)
+        if end is None:
+            return False
+        index_size = end[zipfile._ECD_SIZE]
+        if index_size > 4 * 1024 * 1024:
+            # A valid pet pack has at most 64 entries. Avoid allocating an
+            # unbounded directory for an unrelated archive. Search in chunks
+            # for a possible manifest before passing a plain ZIP to chat.
+            index_end = end[zipfile._ECD_LOCATION]
+            start = max(0, index_end - index_size - zipfile.sizeEndCentDir64 - zipfile.sizeEndCentDir64Locator)
+            stream.seek(start)
+            remaining, carry = index_end - start, b''
+            while remaining:
+                chunk = stream.read(min(remaining, 65536))
+                if not chunk:
+                    break
+                if b'pet.json' in carry + chunk:
+                    raise ValueError('ZIP 目录过大，无法安全识别桌宠包')
+                carry = chunk[-7:]
+                remaining -= len(chunk)
+            return False
+        with zipfile.ZipFile(stream) as archive:
+            manifests = [info for info in archive.infolist()
+                         if info.filename.replace(chr(92), '/').rsplit('/', 1)[-1] == 'pet.json']
+            for info in manifests:
+                if info.file_size > 65536 or info.flag_bits & 1:
+                    raise ValueError('桌宠清单超限或已加密')
+                try:
+                    with archive.open(info) as manifest:
+                        data = json.loads(manifest.read(65537).decode('utf-8-sig'))
+                except (UnicodeError, ValueError, RuntimeError, NotImplementedError, zipfile.BadZipFile) as error:
+                    raise ValueError('无法读取桌宠清单 pet.json') from error
+                if isinstance(data, dict) and data.get('format') == 'umeko-pet':
+                    return True
+        return False
 
 
 def import_pack(source, destination):

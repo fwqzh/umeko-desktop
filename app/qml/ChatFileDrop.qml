@@ -13,7 +13,7 @@ DropArea {
     }
     onDropped: drop => {
         if (!drop.hasUrls || !drop.urls.length || !drop.urls.every(url => url.toString().startsWith("file:"))) { drop.accepted = false; return }
-        if (chatWindow && chatWindow.acceptChatFiles(drop.urls.map(url => url.toString())) !== false) drop.acceptProposedAction()
+        if (chatWindow && chatWindow.acceptChatFiles(drop.urls.map(url => url.toString()), true) !== false) drop.acceptProposedAction()
         else drop.accepted = false
     }
     Rectangle {
